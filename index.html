@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>eWallet Pay</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f0f2f5; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+        .phone-mockup { background: white; width: 320px; padding: 30px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); text-align: center; }
+        h2 { color: #333; margin-bottom: 5px; }
+        .balance { color: #888; font-size: 14px; margin-bottom: 30px; }
+        .input-group { margin-bottom: 20px; text-align: left; }
+        label { display: block; font-size: 12px; color: #666; margin-bottom: 5px; text-transform: uppercase; font-weight: bold; }
+        input[type="number"] { width: 90%; padding: 12px; font-size: 18px; border: 2px solid #ddd; border-radius: 8px; outline: none; transition: 0.3s; }
+        input[type="number"]:focus { border-color: #007bff; }
+        button { width: 100%; padding: 15px; font-size: 16px; color: white; background-color: #007bff; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; transition: 0.3s; }
+        button:hover { background-color: #0056b3; }
+        
+        /* The hidden alert box */
+        #result-box { margin-top: 25px; padding: 15px; border-radius: 8px; display: none; font-weight: bold; }
+        .approved { background-color: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .blocked { background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+    </style>
+</head>
+<body>
+
+<div class="phone-mockup">
+    <h2>My eWallet</h2>
+    <div class="balance">Available Balance: RM 1,250.00</div>
+
+    <div class="input-group">
+        <label>Transfer Amount (RM)</label>
+        <input type="number" id="transferAmount" placeholder="0.00" required>
+    </div>
+
+    <button onclick="sendPayment()">Pay Now</button>
+
+    <div id="result-box"></div>
+</div>
+
+<script>
+    async function sendPayment() {
+        const amountInput = document.getElementById('transferAmount').value;
+        const resultBox = document.getElementById('result-box');
+
+        const availableBalance = 1250.00;
+        if (parseFloat(amountInput) > availableBalance) {
+            resultBox.style.display = "block";
+            resultBox.className = "blocked";
+            resultBox.innerHTML = `🚨 DECLINED: Insufficient Balance!<br><span style="font-size:12px; font-weight:normal;">Requested: RM ${amountInput} | Available: RM 1250.00</span>`;
+            return; // Stops the code here! Doesn't even ask the AI.
+        }
+        
+        if (!amountInput) {
+            alert("Please enter an amount first!");
+            return;
+        }
+
+        // Change button text while loading
+        const btn = document.querySelector('button');
+        btn.innerText = "Securing Transaction...";
+        resultBox.style.display = "none"; 
+
+        // 1. Package the data just like we did in Swagger UI
+        // We use the 28 dummy 'V' features, but dynamically inject the user's Amount at the end!
+        const transactionData = {
+                    "features": [
+                        // These 'V' numbers represent a highly anomalous, fraudulent behavior pattern!
+                        -2.3, 1.1, -1.5, 3.2, -1.1, -0.8, -2.3, 1.1, -2.9, -2.4, 
+                        3.2, -2.5, -0.6, -3.7, 0.8, -2.9, -4.4, -1.1, 0.2, 0.5, 
+                        1.3, -1.2, -0.7, -0.6, 0.4, 0.3, 1.0, 1.0, parseFloat(amountInput)
+                    ]
+                };
+
+        try {
+            // 2. Send the data to your Python FastAPI server
+            const response = await fetch('http://127.0.0.1:8000/evaluate_risk', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(transactionData)
+            });
+
+            // 3. Unpack the AI's decision
+            const data = await response.json();
+            
+            // 4. Update the screen based on the AI's logic
+            resultBox.style.display = "block";
+            
+            if (data.recommended_action === "Approve") {
+                resultBox.className = "approved";
+                resultBox.innerHTML = `✅ Payment Approved!<br><span style="font-size:12px; font-weight:normal;">AI Risk Score: ${data.risk_score.toFixed(4)}</span>`;
+            } else {
+                resultBox.className = "blocked";
+                resultBox.innerHTML = `🚨 FRAUD ALERT: Blocked!<br><span style="font-size:12px; font-weight:normal;">AI Risk Score: ${data.risk_score.toFixed(4)}</span>`;
+            }
+
+        } catch (error) {
+            alert("Error connecting to the AI Server. Is Uvicorn running?");
+            console.error(error);
+        }
+
+        // Reset the button
+        btn.innerText = "Pay Now";
+    }
+</script>
+
+</body>
+</html>
